@@ -16,6 +16,17 @@
     pdf_non_valido: ["Il PDF non è valido", "Das PDF ist ungültig"], nome_sezione: ["Scrivi un nome diverso", "Bitte einen anderen Namen eingeben"],
     niente_da_cambiare: ["Niente da cambiare", "Nichts zu ändern"], documento_non_trovato: ["Documento non trovato", "Dokument nicht gefunden"] };
   const msg = e => { const k = String(e && e.message || e).split(/[:\s]/)[0]; return ERR[k] ? ERR[k][lang === "de" ? 1 : 0] : String(e && e.message || e); };
+  /* importi: "35,00", "3.500,00", "4195.62" -> numero. Mai moltiplicati per 100 */
+  function toNum(x) {
+    if (typeof x === "number") return x;
+    let t = String(x == null ? "" : x).replace(/[^\d.,-]/g, ""); if (!/\d/.test(t)) return "";
+    const neg = t[0] === "-"; t = t.replace(/-/g, "").replace(/[.,]+$/, "");
+    const c = t.lastIndexOf(","), p = t.lastIndexOf("."), i = Math.max(c, p); let dec = "";
+    if (i >= 0) { const after = t.slice(i + 1); if (t.split(t[i]).length === 2 && ((c >= 0 && p >= 0) || after.length !== 3)) { dec = after; t = t.slice(0, i); } }
+    const n = parseFloat((t.replace(/[.,]/g, "") || "0") + "." + (dec || "0")); return isNaN(n) ? "" : Math.round((neg ? -n : n) * 100) / 100;
+  }
+  const amtTxt = n => n === undefined || n === null || n === "" || isNaN(Number(n)) ? "" : Number(n).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const amtState = x => x.amountCheck === "diff" ? `<span class="dtag chk">${esc(T("guarda la foto e scrivi l'importo giusto", "Foto ansehen und richtigen Betrag eintragen"))}</span>` : x.amountCheck === "3x" ? `<span class="dtag ok">${esc(T("controllato 2 volte ✓", "2x geprüft ✓"))}</span>` : x.amountCheck === "mano" ? `<span class="dtag ok">${esc(T("confermato a mano ✓", "von Hand bestätigt ✓"))}</span>` : "";
   const today = () => todayISO();
   const days = s => Math.round((new Date(s + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5);
   const whenTxt = n => n < 0 ? T("scaduta da " + (-n) + (n === -1 ? " giorno" : " giorni"), "seit " + (-n) + (n === -1 ? " Tag" : " Tagen") + " überfällig") : n === 0 ? T("oggi", "heute") : n === 1 ? T("domani", "morgen") : T("tra " + n + " giorni", "in " + n + " Tagen");
@@ -196,7 +207,7 @@ ${d.due ? `<div class="ddue"><div class="h"><b>${esc(T("Scadenza", "Frist"))} ${
 <label>${esc(T("Oggetto", "Betreff"))}<input id="fSubject" value="${esc(tx(d, "subject"))}" maxlength="160"></label>
 <div class="drow2"><label>${esc(T("Data lettera", "Briefdatum"))}<input id="fDate" type="date" value="${esc(d.date || "")}"></label><label>${esc(T("Scadenza", "Frist"))}<input id="fDue" type="date" value="${esc(d.due || "")}"></label></div>
 <label>${esc(T("Cosa fare entro la scadenza", "Was bis zur Frist zu tun ist"))}<input id="fDueWhat" value="${esc(tx(d, "dueWhat"))}" maxlength="120"></label>
-<div class="drow2"><label>${esc(T("Importo €", "Betrag €"))}<input id="fAmount" inputmode="decimal" value="${esc(d.amount === undefined ? "" : d.amount)}"></label><label>${esc(T("Riferimento", "Aktenzeichen"))}<input id="fRef" value="${esc(d.ref || "")}" maxlength="120"></label></div>
+<div class="drow2"><label>${esc(T("Importo €", "Betrag €"))}<input id="fAmount" inputmode="decimal" value="${esc(amtTxt(d.amount))}">${amtState(d)}</label><label>${esc(T("Riferimento", "Aktenzeichen"))}<input id="fRef" value="${esc(d.ref || "")}" maxlength="120"></label></div>
 <label>${esc(T("Riassunto", "Zusammenfassung"))}<textarea id="fSummary" maxlength="800">${esc(tx(d, "summary"))}</textarea></label>
 <button type="button" class="dbtn go" data-act="save">${esc(T("Salva modifiche", "Änderungen speichern"))}</button>
 </div>
@@ -218,7 +229,7 @@ ${listOf(l, T("Nessuna scadenza.", "Keine Fristen."))}</main>`;
     else if (ag && D.agRes) {
       const l = D.agRes.list, s = D.agRes.set, ch = [s.section ? T("sezione → ", "Bereich → ") + s.section : "", s.owner ? "→ " + OWN[s.owner]() : "", s.done === true ? T("segna come fatto", "als erledigt markieren") : s.done === false ? T("segna come da fare", "wieder offen") : ""].filter(Boolean).join(" · ");
       res = `<div class="head"><b>${esc(D.agRes.title)}</b><small style="color:var(--muted)">${l.length} ${esc(T("documenti", "Dokumente"))}</small></div>` +
-        (D.agRes.check && l.length ? `<button type="button" class="dbtn ${D.sure === "okall" ? "red" : "go"}" style="min-height:54px;font-size:16px" data-act="okall" ${D.okAll ? "disabled" : ""}>${esc(D.okAll ? T("Archivio " + D.okAll.n + " di " + D.okAll.of + "…", "Archiviere " + D.okAll.n + " von " + D.okAll.of + "…") : D.sure === "okall" ? T("Sicuro? Tocca ancora per archiviare tutti e " + l.length, "Sicher? Nochmal tippen, um alle " + l.length + " zu archivieren") : T("✓ Tutti controllati: archivia tutti e " + l.length, "✓ Alle geprüft: alle " + l.length + " archivieren"))}</button>` : "") +
+        (D.agRes.check && l.some(x => x.amountCheck !== "diff") ? `<button type="button" class="dbtn ${D.sure === "okall" ? "red" : "go"}" style="min-height:54px;font-size:16px" data-act="okall" ${D.okAll ? "disabled" : ""}>${esc(D.okAll ? T("Archivio " + D.okAll.n + " di " + D.okAll.of + "…", "Archiviere " + D.okAll.n + " von " + D.okAll.of + "…") : D.sure === "okall" ? T("Sicuro? Tocca ancora per archiviare tutti e " + l.length, "Sicher? Nochmal tippen, um alle " + l.length + " zu archivieren") : T("✓ Tutti controllati: archivia tutti e " + l.length, "✓ Alle geprüft: alle " + l.length + " archivieren"))}</button>` : "") +
         listOf(l, T("Niente trovato.", "Nichts gefunden.")) +
         (ch && l.length ? `<div class="warn"><span>${esc(T("Modifica proposta: ", "Vorgeschlagene Änderung: ") + ch)}</span></div><button type="button" class="dbtn go" data-act="apply">${esc(T("Applica a " + l.length + " documenti", "Auf " + l.length + " Dokumente anwenden"))}</button>` : "");
     }
@@ -278,7 +289,7 @@ ${listOf(l, T("Nessuna scadenza.", "Keine Fristen."))}</main>`;
       const worker = async () => { while (next < groups.length) { const g = groups[next++]; try { const j = await api("dMeta", { pages: g.pagesIdx.map(k => pages[k]) }); Object.assign(g, j.meta || {}); } catch (e) {} b.metaDone++; if (D.view === "batch") render(); } };
       await Promise.all([worker(), worker(), worker()]);
     }
-    b.items.forEach((x, i) => { if (x.kind === "pdf") { const p = x.info || {}; groups.push({ items: [i], owner: "nuova", section: "Altro", unsure: true, sender: p.sender || "", date: p.date, subject: p.subject || "", summary: p.summary || "", due: p.due, dueWhat: p.dueWhat, amount: p.amount, ref: (p.refs || [])[0] || null, pdfPages: p.of || 1 }); } });
+    b.items.forEach((x, i) => { if (x.kind === "pdf") { const p = x.info || {}; groups.push({ items: [i], owner: "nuova", section: "Altro", unsure: true, sender: p.sender || "", date: p.date, subject: p.subject || "", summary: p.summary || "", due: p.due, dueWhat: p.dueWhat, amount: p.amount, amountCheck: p.amountCheck || "", note: p.amountNote || "", ref: (p.refs || [])[0] || null, pdfPages: p.of || 1 }); } });
     groups.forEach(g => { if (g.items.some(i => b.items[i].err)) g.unsure = true; });
     /* regola di Denis: se nessuna sezione esistente va bene, la sezione nuova si chiama come il mittente (es. Stadtwerke Waiblingen) */
     groups.forEach(g => {
@@ -308,13 +319,16 @@ ${listOf(l, T("Nessuna scadenza.", "Keine Fristen."))}</main>`;
     const b = D.batch; if (!b || !b.groups || b.saving) return;
     const empty = b.groups.findIndex(g => !g.saved && g.secNew && !String(g.section || "").trim());
     if (empty >= 0) { askName(); const inp = box.querySelector('input[data-act="gsecnew"][data-g="' + empty + '"]'); return inp && inp.focus(); }
+    /* con letture diverse non si archivia finché qualcuno non ha guardato la foto e scritto l'importo */
+    const amtBad = b.groups.findIndex(g => !g.saved && g.amountCheck === "diff");
+    if (amtBad >= 0) { toast(T("Prima controlla l'importo sulla foto e scrivilo", "Zuerst den Betrag auf dem Foto prüfen und eintragen")); const inp = box.querySelector('input[data-act="gamt"][data-g="' + amtBad + '"]'); return inp && inp.focus(); }
     b.saving = true; b.done = 0; render();
     const saved = [];
     for (const g of b.groups) {
       if (g.saved) { b.done++; continue; }
       try {
         const p = await pdfOfGroup(g);
-        const j = await api("dSave", { pdf: p.b64, doc: { owner: g.owner, section: g.section, sender: realSender(g.sender) || (g.userSec && g.section !== "Altro" ? g.section : ""), date: g.date, subject: g.subject, summary: g.summary, de: g.de || null, due: g.due, dueWhat: g.dueWhat, amount: g.amount, ref: g.ref, pages: p.pages, private: g.private === true, unsure: g.unsure === true, newSection: g.newSection === true, oldRule: g.oldRule === true } });
+        const j = await api("dSave", { pdf: p.b64, doc: { owner: g.owner, section: g.section, sender: realSender(g.sender) || (g.userSec && g.section !== "Altro" ? g.section : ""), date: g.date, subject: g.subject, summary: g.summary, de: g.de || null, due: g.due, dueWhat: g.dueWhat, amount: g.amount, amountCheck: g.amountCheck || "", note: g.note || "", ref: g.ref, pages: p.pages, private: g.private === true, unsure: g.unsure === true, newSection: g.newSection === true, oldRule: g.oldRule === true } });
         g.saved = true; saved.push(j.doc); D.docs.push(j.doc);
       } catch (e) { toast(msg(e)); break; }
       b.done++; render();
@@ -341,6 +355,8 @@ ${g.private ? `<div class="warn"><span>${esc(T("Sembra una lettera PRIVATA: l'ar
 <div class="drow2"><label>GbR<select data-act="gown" data-g="${gi}"><option value="nuova" ${g.owner !== "vecchia" ? "selected" : ""}>${esc(OWN.nuova())}</option><option value="vecchia" ${g.owner === "vecchia" ? "selected" : ""}>${esc(OWN.vecchia())}</option></select></label>
 <label>${esc(T("Sezione", "Bereich"))}<select data-act="gsec" data-g="${gi}">${secs.map(s => `<option value="${esc(s)}" ${!g.secNew && s === g.section ? "selected" : ""}>${esc(secName(s))}</option>`).join("")}${newOpt(g.secNew)}</select></label></div>
 <input data-act="gsecnew" data-g="${gi}" maxlength="40" placeholder="${newPh()}" value="${esc(g.secNew ? g.section || "" : "")}" ${g.secNew ? "" : "hidden"}>
+${g.amountCheck === "diff" ? `<div class="warn"><span>${esc(g.note || T("Importo da controllare: guarda la foto.", "Betrag prüfen: bitte Foto ansehen."))}</span></div>` : ""}
+<label>${esc(T("Importo €", "Betrag €"))}<input data-act="gamt" data-g="${gi}" inputmode="decimal" value="${esc(g.amountCheck === "diff" ? "" : amtTxt(g.amount))}">${amtState(g)}</label>
 <div class="drow3">${gi ? `<button type="button" class="dbtn" data-act="gmerge" data-g="${gi}">${esc(T("Unisci a sopra", "Mit oben"))}</button>` : `<span></span>`}${g.items.length > 1 ? `<button type="button" class="dbtn" data-act="gsplit" data-g="${gi}">${esc(T("Dividi", "Trennen"))}</button>` : `<span></span>`}<button type="button" class="dbtn red" data-act="gdrop" data-g="${gi}">${esc(T("Togli", "Weglassen"))}</button></div>
 </div>`).join("")}
 <button type="button" class="dbtn go" style="min-height:54px;font-size:16px" data-act="saveall" ${b.saving || !b.groups.length ? "disabled" : ""}>${esc(b.saving ? T("Archivio " + b.done + " di " + b.groups.length + "…", "Archiviere " + b.done + " von " + b.groups.length + "…") : T("Archivia tutti e " + b.groups.length, "Alle " + b.groups.length + " archivieren"))}</button>
@@ -545,7 +561,7 @@ ${l.length ? `<div class="argrid">${l.map((d, i) => `<button type="button" class
         showP = cur + 1;
       }
       const out = await pdf.save(), n = pdf.getPageCount();
-      const j = await api("dSave", { pdf: await blobToB64(new Blob([out], { type: "application/pdf" })), doc: { owner: d.owner, section: d.section, sender: d.sender, date: d.date, subject: d.subject, summary: d.summary, de: d.de || null, due: d.due, dueWhat: d.dueWhat, amount: d.amount, ref: d.ref, note: d.note, tags: d.tags, remind: d.remind, done: d.done === true, pages: n, unsure: d.status === "check" } });
+      const j = await api("dSave", { pdf: await blobToB64(new Blob([out], { type: "application/pdf" })), doc: { owner: d.owner, section: d.section, sender: d.sender, date: d.date, subject: d.subject, summary: d.summary, de: d.de || null, due: d.due, dueWhat: d.dueWhat, amount: d.amount, amountCheck: d.amountCheck || "", ref: d.ref, note: d.note, tags: d.tags, remind: d.remind, done: d.done === true, pages: n, unsure: d.status === "check" } });
       const nd = j.doc; let oldGone = true;
       try { await api("dDel", { id: d.id }); } catch (e) { oldGone = false; }
       D.docs = D.docs.filter(x => x.id !== d.id); D.docs.push(nd);
@@ -618,6 +634,8 @@ ${l.length ? `<div class="argrid">${l.map((d, i) => `<button type="button" class
   const runFilter = f => sortDate(live().filter(d => (!f.owner || d.owner === f.owner) && (!f.sections.length || f.sections.indexOf(d.section) >= 0) && (!f.from || String(d.date || "") >= f.from) && (!f.to || String(d.date || "") <= f.to) && (!f.text || match(d, f.text)) && (!f.due || (f.due === "open" ? d.due && !d.done : !!d.due)) && (!f.check || d.status === "check")));
 
   box.addEventListener("change", e => {
+    const am = e.target.closest('input[data-act="gamt"]');
+    if (am) { const g = D.batch && D.batch.groups && D.batch.groups[+am.dataset.g]; if (g) { const n = toNum(am.value); if (n === "" && g.amountCheck === "diff") return; g.amount = n; g.amountCheck = n === "" ? "" : "mano"; if (/^IMPORTO DA CONTROLLARE/.test(g.note || "")) g.note = ""; const tg = am.parentNode.querySelector(".dtag"); if (tg) tg.remove(); am.parentNode.insertAdjacentHTML("beforeend", amtState(g)); const w = am.parentNode.previousElementSibling; if (w && w.classList.contains("warn")) w.remove(); } return; }
     if (e.target.id === "arSort") { D.arSort = e.target.value; D.arDir = (AR_SORTS.find(x => x[0] === D.arSort) || [0, 0, -1])[2]; return render(); }
     if (e.target.id === "arSec") { D.arSec = e.target.value; return render(); }
     if (e.target.id === "fSection") { const inp = $("#fSectionNew"); if (inp) { inp.hidden = e.target.value !== NEWSEC; if (!inp.hidden) inp.focus(); } return; }
@@ -651,7 +669,7 @@ ${l.length ? `<div class="argrid">${l.map((d, i) => `<button type="button" class
     if (a === "clearq") { D.q = ""; return render(); }
     if (a === "check") { D.askMode = "agent"; D.agRes = { title: T("Da controllare", "Zu prüfen"), set: {}, check: true, list: live().filter(x => x.status === "check") }; return go("ask"); }
     if (a === "okall" && D.agRes && D.agRes.check) {
-      const l = D.agRes.list.filter(x => x.status === "check"); if (!l.length || D.okAll) return;
+      const l = D.agRes.list.filter(x => x.status === "check" && x.amountCheck !== "diff"); if (!l.length || D.okAll) return;
       if (D.sure !== "okall") { D.sure = "okall"; render(); setTimeout(() => { if (D.sure === "okall") { D.sure = null; render(); } }, 6000); return; }
       D.sure = null; D.okAll = { n: 0, of: l.length }; render(); let bad = 0;
       for (const x of l) { try { const j = await api("dUpdate", { doc: { id: x.id, status: "ok" } }); Object.assign(x, j.doc); } catch (er) { bad++; } D.okAll.n++; render(); }
@@ -669,7 +687,7 @@ ${l.length ? `<div class="argrid">${l.map((d, i) => `<button type="button" class
       let sec = $("#fSection").value;
       if (sec === NEWSEC) { sec = $("#fSectionNew").value.trim(); if (!sec) { askName(); return $("#fSectionNew").focus(); } }
       const snd = realSender($("#fSender").value) || (sec !== "Altro" ? sec : "");
-      const base = { owner: $("#fOwner").value, section: sec, sender: snd, date: $("#fDate").value, due: $("#fDue").value, amount: $("#fAmount").value, ref: $("#fRef").value };
+      const base = { owner: $("#fOwner").value, section: sec, sender: snd, date: $("#fDate").value, due: $("#fDue").value, amount: toNum($("#fAmount").value), ref: $("#fRef").value };
       const texts = { subject: $("#fSubject").value, dueWhat: $("#fDueWhat").value, summary: $("#fSummary").value };
       if (lang === "de") { const de = {}; ["subject", "dueWhat", "summary"].forEach(k => { if (texts[k] !== tx(d, k)) de[k] = texts[k]; }); if (Object.keys(de).length) base.de = Object.assign({}, d.de || {}, de); return update(d, base); }
       return update(d, Object.assign(base, texts));
