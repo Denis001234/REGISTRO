@@ -1,0 +1,1 @@
+{"name": "Clienti Waiblingen Ink", "short_name": "Clienti", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#12241d", "theme_color": "#0e1c17", "icons": [{"src": "icona-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icona-512.png", "sizes": "512x512", "type": "image/png"}]}
