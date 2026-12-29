@@ -50,7 +50,7 @@ dl{margin-top:18px;border-top:1px solid var(--riga)}dl div{display:grid;grid-tem
 .chiusa #lista,.chiusa #scheda,.chiusa #vis,.chiusa #ingresso,.coperta #lista,.coperta #scheda,.coperta #vis{visibility:hidden!important}
 #ingresso,#blocco{position:fixed;inset:0;z-index:20;background:var(--fondo);display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px;padding:28px 24px calc(28px + env(safe-area-inset-bottom));text-align:center;overflow:auto}
 #blocco{z-index:30;-webkit-user-select:none;user-select:none;touch-action:manipulation}#ingresso h1,#blocco h1{font-size:30px;line-height:1.12}#ingresso p,#blocco p{color:var(--argento);max-width:36ch}
-#ingresso img{width:min(330px,74vw);margin-bottom:10px;opacity:.9}#ingresso form{display:grid;gap:14px;width:min(360px,100%);justify-items:stretch}
+#ingresso img{width:min(330px,74vw);margin-bottom:10px;opacity:.9}#ingresso ol{text-align:left;display:grid;gap:12px;max-width:34ch;padding-left:1.3em;font-size:18px}#ingresso form{display:grid;gap:14px;width:min(360px,100%);justify-items:stretch}
 #ingresso label{text-align:left;font-weight:600;display:grid;gap:7px}#ingresso input{height:56px;border-radius:12px;border:0;padding:0 16px;font:inherit;font-size:19px;color:#16241d;background:#fff;width:100%}
 #codice{letter-spacing:.14em;font-weight:650;text-align:center}.si{min-height:54px;padding:0 26px;border-radius:27px;background:var(--oro);color:var(--su-oro);font-weight:700;text-align:center}.si:disabled{opacity:.55}
 .no{color:var(--argento);text-decoration:underline;text-underline-offset:3px;min-height:44px;text-align:center}.er{color:#ffb4a4;min-height:26px;max-width:36ch}

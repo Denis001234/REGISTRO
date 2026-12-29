@@ -7,7 +7,7 @@ pdfjs=null,SES='cl-sessione',ATT='cl-attesa',MAIL='cl-email';
 function leggi(k){try{return localStorage.getItem(k)}catch(e){return null}}function scrivi(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
 var DETTI={rete:'Non riesco a collegarmi. Controlla la connessione e riprova.',codice:'Codice sbagliato, ricontrollalo.',scaduto:'Questo codice non vale più. Fattene mandare un altro.',interno:'Il server non risponde bene. Riprova tra un minuto.','non trovato':'Il file non è in archivio.'};
 function chiedi(o){return fetch(window.CFG.API,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)}).catch(function(){throw new Error(DETTI.rete)}).then(function(r){return r.json().catch(function(){throw new Error(DETTI.interno)})}).then(function(j){if(j.errore==='sessione'){esci();throw new Error('Accesso scaduto')}if(j.errore)throw new Error(DETTI[j.errore]||DETTI.interno);return j})}
-function server(a,x,y){var o={a:a,t:leggi(SES)};if(a==='pdf'){o.tipo=x;o.n=y}else if(a==='salute')o.n=x;return chiedi(o).then(function(j){return j.d})}
+function server(a,x,y){var o={a:a,t:leggi(SES)};if(a==='pdf'){o.tipo=x;o.n=y}else if(a==='salute')o.n=x;return chiedi(o).then(function(j){if(j.t)scrivi(SES,j.t);return j.d})}
 function esci(){scrivi(SES,null);location.reload()}
 function el(t,a,k){var e=document.createElement(t);for(var x in a||{}){if(x==='text')e.textContent=a[x];else if(x==='on')e.addEventListener('click',a[x]);else if(a[x]===true)e.setAttribute(x,'');else if(a[x]!==false&&a[x]!=null)e.setAttribute(x,a[x])}(k||[]).forEach(function(c){if(c)e.appendChild(typeof c==='string'?document.createTextNode(c):c)});return e}
 function ico(n,s){var v=document.createElementNS('http://www.w3.org/2000/svg','svg'),u=document.createElementNS('http://www.w3.org/2000/svg','use');v.setAttribute('width',s||20);v.setAttribute('height',s||20);v.setAttribute('aria-hidden','true');u.setAttribute('href','#'+n);v.appendChild(u);return v}
@@ -74,5 +74,13 @@ function ingresso(){var A=null;try{A=JSON.parse(leggi(ATT)||'null')}catch(e){}if
  if(A)due();else uno()}
 function parti(){window.BLOCCO.apri().then(carica)}
 $('esci').onclick=esci;
-if(leggi(SES))parti();else ingresso();
+/* icona sulla Home: l'iPhone le dà una memoria separata, quindi le passo un biglietto usabile una volta sola */
+var iphone=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+$('casa').hidden=!iphone||navigator.standalone===true;
+$('casa').onclick=function(){var P=$('ingresso'),man=document.querySelector('link[rel=manifest]'),er=el('div',{class:'er','aria-live':'polite',text:'Preparo la nuova icona…'}),passi=el('ol',{hidden:true},[el('li',{text:'Tocca Condividi, il quadrato con la freccia in su.'}),el('li',{text:'Scorri e tocca Aggiungi alla schermata Home.'}),el('li',{text:'Apri la nuova icona e scegli le tue 4 cifre. Non serve nessuna email.'})]),nota=el('p',{hidden:true,text:'Hai 10 minuti. Non mandare questo link a nessuno: fa entrare una persona.'});
+ function via(){P.hidden=true;try{history.replaceState(null,'',location.pathname)}catch(e){}if(man&&!man.isConnected)document.head.appendChild(man)}
+ P.replaceChildren(el('img',{alt:'Waiblingen Ink',src:'logo.png'}),el('h1',{text:'Metti sulla Home'}),passi,nota,er,el('button',{class:'no',type:'button',text:'Chiudi',on:via}));P.hidden=false;
+ chiedi({a:'biglietto',t:leggi(SES)}).then(function(j){if(P.hidden)return;if(man)man.remove();history.replaceState(null,'',location.pathname+'?casa='+j.b);er.textContent='';passi.hidden=nota.hidden=false}).catch(function(e){er.textContent=e.message})};
+var arrivo=/^[?]casa=([0-9a-f]{64})$/.exec(location.search);if(location.search)try{history.replaceState(null,'',location.pathname)}catch(e){}
+if(leggi(SES))parti();else if(arrivo){document.documentElement.classList.add('chiusa');chiedi({a:'casa',b:arrivo[1]}).then(function(j){scrivi(SES,j.t);parti()}).catch(ingresso)}else ingresso();
 })();
